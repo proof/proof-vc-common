@@ -1,4 +1,4 @@
-import type { SDJwt } from "@sd-jwt/core";
+import type { SdJwt } from "@sd-jwt/core";
 import type {
   CredentialID,
   CredentialType,
@@ -15,7 +15,7 @@ export interface ProofCredential {
   credentialType(): CredentialType;
   format(): Format;
   getClaims(): Record<string, unknown>;
-  getSDJWT(): SDJwt;
+  getSDJWT(): SdJwt;
   getNonce(): string | undefined;
   getTransactionData<T extends TransactionDataType>(
     type: T,

@@ -212,7 +212,7 @@ test("rejects a tampered issuer signature and keeps the cause", async () => {
     "verification_failed",
     "SD-JWT-VC verification failed",
   );
-  assert.equal(error.cause?.constructor?.name, "SDJWTException");
+  assert.equal(error.cause?.constructor?.name, "SdJwtError");
 });
 
 test("rejects a tampered key-binding signature", async () => {
