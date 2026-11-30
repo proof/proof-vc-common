@@ -1,4 +1,4 @@
-import type { SDJwt } from "@sd-jwt/core";
+import type { SdJwt } from "@sd-jwt/core";
 import {
   type ProofCredential,
   ProofCredentialV1,
@@ -18,7 +18,7 @@ import { warnOnce } from "@proof.com/proof-vc-common/internal";
  * when an organization rather than Proof issued it.
  */
 export const getProofCredential = async (
-  sdjwt: SDJwt,
+  sdjwt: SdJwt,
   issuerOrganizationId?: string,
 ): Promise<ProofCredential> => {
   const claims = (await sdjwt.getClaims(hasher)) as Record<string, unknown>;

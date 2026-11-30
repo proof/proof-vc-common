@@ -1,6 +1,6 @@
 import type { CredentialType, Format } from "@proof.com/proof-vc-common";
 import type { ProofCredential } from "./types.ts";
-import type { SDJwt } from "@sd-jwt/core";
+import type { SdJwt } from "@sd-jwt/core";
 import { TX_DATA_CLAIM } from "./transaction_data.ts";
 import type {
   TransactionDataPayload,
@@ -10,7 +10,7 @@ import type {
 export type { ProofCredential } from "./types.ts";
 
 type CredentialParams = {
-  sdjwt: SDJwt;
+  sdjwt: SdJwt;
   claims: Record<string, unknown>;
 };
 
@@ -35,7 +35,7 @@ type DefaultProofCredentialParams = {
 } & CredentialParams;
 
 abstract class Credential implements ProofCredential {
-  private readonly sdjwt: SDJwt;
+  private readonly sdjwt: SdJwt;
   private readonly claims: Record<string, unknown>;
 
   protected constructor({ sdjwt, claims }: CredentialParams) {
@@ -50,7 +50,7 @@ abstract class Credential implements ProofCredential {
     return this.claims;
   }
 
-  public getSDJWT(): SDJwt {
+  public getSDJWT(): SdJwt {
     return this.sdjwt;
   }
 
