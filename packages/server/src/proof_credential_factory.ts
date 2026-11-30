@@ -1,4 +1,4 @@
-import type { SDJwt } from "@sd-jwt/core";
+import type { SdJwt } from "@sd-jwt/core";
 import {
   type ProofCredential,
   ProofCredentialV1,
@@ -9,7 +9,7 @@ import { PROOF_CREDENTIAL_V1_VCT } from "@proof.com/proof-vc-common";
 import { warnOnce } from "@proof.com/proof-vc-common/internal";
 
 export const getProofCredential = async (
-  sdjwt: SDJwt,
+  sdjwt: SdJwt,
 ): Promise<ProofCredential> => {
   const claims = (await sdjwt.getClaims(hasher)) as Record<string, unknown>;
   const vct = claims["vct"];

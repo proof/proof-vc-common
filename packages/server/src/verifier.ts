@@ -1,6 +1,6 @@
 import { X509Certificate } from "node:crypto";
 import { Buffer } from "node:buffer";
-import { SDJwtVcInstance } from "@sd-jwt/sd-jwt-vc";
+import { SdJwtVcInstance } from "@sd-jwt/sd-jwt-vc";
 import type { JwtPayload } from "@sd-jwt/core";
 import { ES256, ES384, ES512, hasher } from "@owf/crypto";
 import { base64urlDecode } from "@owf/identity-common";
@@ -145,7 +145,7 @@ export function createVerifier(config: VerifierConfig): Verifier {
       options,
     );
     const decoded = await wrap("invalid_input", "malformed SD-JWT-VC", () =>
-      new SDJwtVcInstance({ hasher }).decode(encodedSDJWT),
+      new SdJwtVcInstance({ hasher }).decode(encodedSDJWT),
     );
     const typ = decoded.jwt?.header?.["typ"];
     const alg = decoded.jwt?.header?.["alg"];
@@ -199,7 +199,7 @@ export function createVerifier(config: VerifierConfig): Verifier {
     }
 
     const verifier = await VERIFIERS[alg].getVerifier(leafJwk);
-    const SDJWTClient = new SDJwtVcInstance({
+    const SDJWTClient = new SdJwtVcInstance({
       hasher,
       verifier,
       ...(kbVerifier !== null && { kbVerifier }),
