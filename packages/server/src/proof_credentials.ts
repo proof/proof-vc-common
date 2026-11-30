@@ -24,6 +24,12 @@ type ProofCredentialV1Params = {
   is_national_us?: boolean;
 } & CredentialParams;
 
+type ProofOrganizationCredentialParams = {
+  issuer_organization_id: string;
+  organization_id?: string;
+  legal_name?: string;
+} & CredentialParams;
+
 type DefaultProofCredentialParams = {
   vct?: string;
 } & CredentialParams;
@@ -112,6 +118,42 @@ export class ProofCredentialV1 extends Credential {
   }
 }
 
+/**
+ * A credential an organization issues to one of its members, signed with the
+ * organization's authenticity certificate.
+ */
+export class ProofOrganizationCredential extends Credential {
+  /** The organization that issued the credential, from its `iss`. */
+  public readonly issuerOrganizationId: string;
+  public readonly organizationId: string | undefined;
+  /** Matches the organization name on the certificate that signed the credential. */
+  public readonly legalName: string | undefined;
+
+  constructor(params: ProofOrganizationCredentialParams) {
+    super(params);
+    this.issuerOrganizationId = params.issuer_organization_id;
+    this.organizationId = params.organization_id;
+    this.legalName = params.legal_name;
+  }
+
+  public credentialType(): CredentialType {
+    return "ProofOrganizationCredential";
+  }
+
+  public format(): Format {
+    return "dc+sd-jwt";
+  }
+
+  public override toJSON(): Record<string, unknown> {
+    return {
+      ...super.toJSON(),
+      issuerOrganizationId: this.issuerOrganizationId,
+      organizationId: this.organizationId,
+      legalName: this.legalName,
+    };
+  }
+}
+
 export class DefaultProofCredential extends Credential {
   public readonly vct: string | undefined;
 
@@ -136,5 +178,6 @@ export class DefaultProofCredential extends Credential {
 // this definition is a compile time guard, `satisfies` fails typecheck if a `CredentialType` has no class
 const _CREDENTIAL_CLASSES = {
   ProofCredentialV1,
+  ProofOrganizationCredential,
   Default: DefaultProofCredential,
 } satisfies Record<CredentialType, unknown>;
