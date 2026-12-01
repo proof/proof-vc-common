@@ -21,8 +21,8 @@ import {
 import type { ProofCredential, TrustRoot, VPToken } from "./types.ts";
 import { isKnownCredentialId } from "./utils.ts";
 import { getProofCredential } from "./proof_credential_factory.ts";
-import { verifyChain } from "./certificates/chain_validator.ts";
-import { getTrustRoot } from "./certificates/trust_store/index.ts";
+import { verifyChainToAnyRoot } from "./certificates/chain_validator.ts";
+import { getTrustRoots } from "./certificates/trust_store/index.ts";
 import type { PrivateKeyFactory } from "./client.ts";
 import type { HttpConfig, RequestOptions } from "./http.ts";
 import { resolveDetachedSignatures } from "./detached_signatures.ts";
@@ -197,7 +197,7 @@ export function createVerifier(config: VerifierConfig): Verifier {
         (b64) => new X509Certificate(Buffer.from(b64 as string, "base64")),
       ),
     );
-    verifyChain(chain, getTrustRoot(trustRoot));
+    verifyChainToAnyRoot(chain, getTrustRoots(trustRoot));
     if (organizationId !== undefined) {
       const claims = await wrap("invalid_input", "malformed SD-JWT-VC", () =>
         decoded.getClaims<Record<string, unknown>>(hasher),

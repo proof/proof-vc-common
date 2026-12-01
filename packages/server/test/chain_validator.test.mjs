@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 import { X509Certificate } from "node:crypto";
 
 import { ProofVCError } from "../dist/index.js";
-import { verifyChain } from "../dist/certificates/chain_validator.js";
+import {
+  verifyChain,
+  verifyChainToAnyRoot,
+} from "../dist/certificates/chain_validator.js";
 import { TRUST_ROOTS } from "../dist/certificates/trust_store/index.js";
 
 const load = (name) =>
@@ -62,7 +65,7 @@ test("rejects a chain that skips the intermediate", () => {
 
 test("rejects a valid chain against a different root", () => {
   assert.throws(
-    () => verifyChain([leaf, int], TRUST_ROOTS.development),
+    () => verifyChain([leaf, int], TRUST_ROOTS.development[0]),
     (error) =>
       error instanceof ProofVCError &&
       error.code === "verification_failed" &&
@@ -96,4 +99,29 @@ test("rejects a leaf that is not yet valid", () => {
 test("rejects an unparseable validity date instead of skipping the check", () => {
   const broken = withValidity(leaf, { validTo: undefined });
   rejects([broken, int], /Unparseable certificate date/);
+});
+
+test("accepts a chain that reaches the second of several roots", () => {
+  verifyChainToAnyRoot([leaf, int], [TRUST_ROOTS.development[0], root]);
+});
+
+test("rejects a chain that reaches none of the roots", () => {
+  assert.throws(
+    () => verifyChainToAnyRoot([leaf, int], TRUST_ROOTS.development),
+    (error) =>
+      error instanceof ProofVCError &&
+      /Chain does not reach a trusted root/.test(error.message),
+  );
+});
+
+test("trusts the notapki test root in development only", () => {
+  const names = (roots) => roots.map((cert) => cert.subject);
+  assert.match(
+    names(TRUST_ROOTS.development).join("\n"),
+    /CN=Proof Internal Testing Root CA/,
+  );
+  assert.doesNotMatch(
+    names(TRUST_ROOTS.production).join("\n"),
+    /Proof Internal Testing Root CA/,
+  );
 });
