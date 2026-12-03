@@ -23,6 +23,11 @@ import { isKnownCredentialId } from "./utils.ts";
 import { getProofCredential } from "./proof_credential_factory.ts";
 import { verifyChain } from "./certificates/chain_validator.ts";
 import { getTrustRoot } from "./certificates/trust_store/index.ts";
+import {
+  parseTrustedCertificates,
+  verifyTrustedChain,
+  type TrustedCertificates,
+} from "./certificates/trusted_certificates.ts";
 import type { PrivateKeyFactory } from "./client.ts";
 import type { HttpConfig, RequestOptions } from "./http.ts";
 import { resolveDetachedSignatures } from "./detached_signatures.ts";
@@ -42,12 +47,25 @@ function trustRootFor(environment: Environment): TrustRoot {
 export type VerifyParams = {
   encodedSDJWT: string;
   aud?: string;
+  trustedCertificates?: string;
 };
 
 export type VerifyVPTokenParams = {
   encodedVPToken: string;
   aud?: string;
+  trustedCertificates?: string;
 };
+
+const ORGANIZATION_ISSUER_ID = /^[A-Za-z0-9_-]+$/;
+
+function isOrganizationIssuer(iss: unknown, proofIssuer: string): boolean {
+  const prefix = `${proofIssuer}/organizations/`;
+  return (
+    typeof iss === "string" &&
+    iss.startsWith(prefix) &&
+    ORGANIZATION_ISSUER_ID.test(iss.slice(prefix.length))
+  );
+}
 
 const VERIFIERS = { ES256, ES384, ES512 } as const;
 type SupportedAlg = keyof typeof VERIFIERS;
@@ -136,7 +154,20 @@ export function createVerifier(config: VerifierConfig): Verifier {
   const expectedIssuer = credentialIssuer(config.environment);
 
   async function verify(
-    { encodedSDJWT: presented, aud }: VerifyParams,
+    { encodedSDJWT: presented, aud, trustedCertificates }: VerifyParams,
+    options?: RequestOptions,
+  ): Promise<ProofCredential> {
+    const trusted =
+      trustedCertificates === undefined
+        ? undefined
+        : parseTrustedCertificates(trustedCertificates);
+    return verifyCredential(presented, aud, trusted, options);
+  }
+
+  async function verifyCredential(
+    presented: string,
+    aud: string | undefined,
+    trusted: TrustedCertificates | undefined,
     options?: RequestOptions,
   ): Promise<ProofCredential> {
     const encodedSDJWT = await resolveDetachedSignatures(
@@ -161,7 +192,10 @@ export function createVerifier(config: VerifierConfig): Verifier {
     if (!Array.isArray(x5c) || x5c.length === 0) {
       fail("JWT header x5c is missing or empty");
     }
-    if (iss !== expectedIssuer) {
+    if (
+      iss !== expectedIssuer &&
+      !(trusted !== undefined && isOrganizationIssuer(iss, expectedIssuer))
+    ) {
       fail(
         `Credential iss ${String(iss)} does not match expected issuer ${expectedIssuer}`,
       );
@@ -191,7 +225,11 @@ export function createVerifier(config: VerifierConfig): Verifier {
         (b64) => new X509Certificate(Buffer.from(b64 as string, "base64")),
       ),
     );
-    verifyChain(chain, getTrustRoot(trustRoot));
+    if (trusted === undefined) {
+      verifyChain(chain, getTrustRoot(trustRoot));
+    } else {
+      verifyTrustedChain(chain, trusted);
+    }
 
     const leafJwk = chain[0]!.publicKey.export({ format: "jwk" });
     if (leafJwk.crv !== EXPECTED_CURVE[alg]) {
@@ -214,9 +252,13 @@ export function createVerifier(config: VerifierConfig): Verifier {
   }
 
   async function verifyVPToken(
-    { encodedVPToken, aud }: VerifyVPTokenParams,
+    { encodedVPToken, aud, trustedCertificates }: VerifyVPTokenParams,
     options?: RequestOptions,
   ): Promise<VPToken> {
+    const trusted =
+      trustedCertificates === undefined
+        ? undefined
+        : parseTrustedCertificates(trustedCertificates);
     const parsed: unknown = await wrap(
       "invalid_input",
       "malformed vp_token",
@@ -260,10 +302,7 @@ export function createVerifier(config: VerifierConfig): Verifier {
       const credentials: ProofCredential[] = [];
       for (const encodedSDJWT of presentations) {
         credentials.push(
-          await verify(
-            { encodedSDJWT, ...(aud !== undefined && { aud }) },
-            options,
-          ),
+          await verifyCredential(encodedSDJWT, aud, trusted, options),
         );
       }
       vpToken[credentialId] = credentials;

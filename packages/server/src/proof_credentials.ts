@@ -9,6 +9,8 @@ import type {
 
 export type { ProofCredential } from "./types.ts";
 
+const ORGANIZATION_ISSUER = /\/organizations\/([A-Za-z0-9_-]+)$/;
+
 type CredentialParams = {
   sdjwt: SdJwt;
   claims: Record<string, unknown>;
@@ -50,6 +52,13 @@ abstract class Credential implements ProofCredential {
 
   public getNonce(): string | undefined {
     return this.sdjwt.kbJwt?.payload?.nonce;
+  }
+
+  public getIssuingOrganizationId(): string | undefined {
+    const iss = this.claims["iss"];
+    return typeof iss === "string"
+      ? ORGANIZATION_ISSUER.exec(iss)?.[1]
+      : undefined;
   }
 
   public getTransactionData<T extends TransactionDataType>(

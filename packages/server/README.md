@@ -480,6 +480,22 @@ the `verifyVPToken` result.
 | `urn:proof:params:scope:verifiable-credentials:basic`          | `given_name`, `family_name`, `age_equal_or_over.18` | `proof_id_default`        |
 | `urn:proof:params:scope:verifiable-credentials:nationality:us` | `age_equal_or_over.18`, `is_national.us`            | `proof_id_nationality_us` |
 
+### Verify against a certificate bundle
+
+`trustedCertificates` replaces the built-in trust root with a PEM bundle: roots, intermediates and
+the signing certificates that you trust. `verify` and `verifyVPToken` then accept a credential only
+when the bundle contains its signing certificate, and that certificate chains to a root of the
+bundle. The chain can take its intermediates from the credential or from the bundle.
+
+```js
+const presentation = await verifier.verifyVPToken({
+  encodedVPToken,
+  trustedCertificates: readFileSync("certificates_bundle.pem", "utf8"),
+});
+presentation.proof_organization?.[0]?.getIssuingOrganizationId();
+// => "<organization id>"
+```
+
 ## Reference
 
 `createClient` options:
@@ -566,13 +582,14 @@ is a `ProofCredentialV1`, or a `DefaultProofCredential` when this SDK does not k
 A property is `undefined` when the user did not present that claim. All credentials have these
 methods:
 
-| Method                     | Returns                                                       |
-| -------------------------- | ------------------------------------------------------------- |
-| `getNonce()`               | The nonce that the user signed, or `undefined`                |
-| `getTransactionData(type)` | The Signed Mandate of that type, or `undefined`               |
-| `getClaims()`              | The presented claims, as issued                               |
-| `toJSON()`                 | The credential type, the format, the nonce and the properties |
-| `getSDJWT()`               | The decoded SD-JWT                                            |
+| Method                       | Returns                                                        |
+| ---------------------------- | -------------------------------------------------------------- |
+| `getNonce()`                 | The nonce that the user signed, or `undefined`                 |
+| `getTransactionData(type)`   | The Signed Mandate of that type, or `undefined`                |
+| `getIssuingOrganizationId()` | The organization in `iss`, or `undefined` when Proof issued it |
+| `getClaims()`                | The presented claims, as issued                                |
+| `toJSON()`                   | The credential type, the format, the nonce and the properties  |
+| `getSDJWT()`                 | The decoded SD-JWT                                             |
 
 ## Errors
 
