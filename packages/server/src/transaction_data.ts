@@ -1,4 +1,7 @@
-import { DEFAULT_CREDENTIAL_ID } from "@proof.com/proof-vc-common";
+import {
+  DEFAULT_CREDENTIAL_ID,
+  type CredentialID,
+} from "@proof.com/proof-vc-common";
 
 export const TX_DATA_TYPE = {
   WIRE_INSTRUCTIONS:
@@ -21,7 +24,17 @@ export const TX_DATA_CLAIM = {
   [TX_DATA_TYPE.MPP_PAYMENT_CHALLENGE]: "mpp_payment_challenge_v1",
 } as const satisfies Record<TransactionDataType, string>;
 
-const CREDENTIAL_IDS = [DEFAULT_CREDENTIAL_ID] as const;
+export type TransactionDataOptions = {
+  /**
+   * The credential that signs the transaction data. It must be the credential
+   * the request's scope asks for. Defaults to `proof_id_default`.
+   */
+  credentialId?: CredentialID;
+};
+
+function credentialIds(options?: TransactionDataOptions): readonly string[] {
+  return [options?.credentialId ?? DEFAULT_CREDENTIAL_ID];
+}
 
 export type WireInstructionsPayload = {
   recipient: {
@@ -130,51 +143,60 @@ export type TransactionDataPayload<T extends TransactionDataType> = Extract<
 export const transactionData = {
   wireInstructions(
     payload: WireInstructionsPayload,
+    options?: TransactionDataOptions,
   ): WireInstructionsTransactionData {
     return {
       type: TX_DATA_TYPE.WIRE_INSTRUCTIONS,
-      credential_ids: CREDENTIAL_IDS,
+      credential_ids: credentialIds(options),
       payload,
     };
   },
   paymentMandate(
     payload: PaymentMandatePayload,
+    options?: TransactionDataOptions,
   ): PaymentMandateTransactionData {
     return {
       type: TX_DATA_TYPE.PAYMENT_MANDATE,
-      credential_ids: CREDENTIAL_IDS,
+      credential_ids: credentialIds(options),
       payload,
     };
   },
   paymentItemized(
     payload: PaymentItemizedPayload,
+    options?: TransactionDataOptions,
   ): PaymentItemizedTransactionData {
     return {
       type: TX_DATA_TYPE.PAYMENT_ITEMIZED,
-      credential_ids: CREDENTIAL_IDS,
+      credential_ids: credentialIds(options),
       payload,
     };
   },
-  sessionData(payload: SessionDataPayload): SessionDataTransactionData {
+  sessionData(
+    payload: SessionDataPayload,
+    options?: TransactionDataOptions,
+  ): SessionDataTransactionData {
     return {
       type: TX_DATA_TYPE.SESSION_DATA,
-      credential_ids: CREDENTIAL_IDS,
+      credential_ids: credentialIds(options),
       payload,
     };
   },
-  mppPaymentChallenge({
-    challenge_id,
-    realm,
-    method,
-    intent,
-    amount,
-    currency,
-    recipient,
-    expires,
-  }: MppPaymentChallengePayload): MppPaymentChallengeTransactionData {
+  mppPaymentChallenge(
+    {
+      challenge_id,
+      realm,
+      method,
+      intent,
+      amount,
+      currency,
+      recipient,
+      expires,
+    }: MppPaymentChallengePayload,
+    options?: TransactionDataOptions,
+  ): MppPaymentChallengeTransactionData {
     return {
       type: TX_DATA_TYPE.MPP_PAYMENT_CHALLENGE,
-      credential_ids: CREDENTIAL_IDS,
+      credential_ids: credentialIds(options),
       payload: {
         challenge_id,
         realm,

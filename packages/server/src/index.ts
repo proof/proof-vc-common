@@ -2,6 +2,7 @@ export * from "@proof.com/proof-vc-common";
 
 export {
   ProofCredentialV1,
+  ProofOrganizationCredential,
   DefaultProofCredential,
 } from "./proof_credentials.ts";
 export type { ProofCredential, VPToken } from "./types.ts";
@@ -15,6 +16,7 @@ export type {
   MppPaymentChallengeTransactionData,
   TransactionDataType,
   TransactionDataPayload,
+  TransactionDataOptions,
   WireInstructionsPayload,
   PaymentMandatePayload,
   PaymentItemizedPayload,

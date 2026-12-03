@@ -21,8 +21,8 @@ import {
 import type { ProofCredential, TrustRoot, VPToken } from "./types.ts";
 import { isKnownCredentialId } from "./utils.ts";
 import { getProofCredential } from "./proof_credential_factory.ts";
-import { verifyChain } from "./certificates/chain_validator.ts";
-import { getTrustRoot } from "./certificates/trust_store/index.ts";
+import { verifyChainToAnyRoot } from "./certificates/chain_validator.ts";
+import { getTrustRoots } from "./certificates/trust_store/index.ts";
 import {
   parseTrustedCertificates,
   verifyTrustedChain,
@@ -31,6 +31,10 @@ import {
 import type { PrivateKeyFactory } from "./client.ts";
 import type { HttpConfig, RequestOptions } from "./http.ts";
 import { resolveDetachedSignatures } from "./detached_signatures.ts";
+import {
+  assertIssuedByOrganization,
+  organizationIdFromIssuer,
+} from "./organization_issuer.ts";
 
 export type VerifierConfig = HttpConfig & {
   environment: Environment;
@@ -55,17 +59,6 @@ export type VerifyVPTokenParams = {
   aud?: string;
   trustedCertificates?: string;
 };
-
-const ORGANIZATION_ISSUER_ID = /^[A-Za-z0-9_-]+$/;
-
-function isOrganizationIssuer(iss: unknown, proofIssuer: string): boolean {
-  const prefix = `${proofIssuer}/organizations/`;
-  return (
-    typeof iss === "string" &&
-    iss.startsWith(prefix) &&
-    ORGANIZATION_ISSUER_ID.test(iss.slice(prefix.length))
-  );
-}
 
 const VERIFIERS = { ES256, ES384, ES512 } as const;
 type SupportedAlg = keyof typeof VERIFIERS;
@@ -192,10 +185,9 @@ export function createVerifier(config: VerifierConfig): Verifier {
     if (!Array.isArray(x5c) || x5c.length === 0) {
       fail("JWT header x5c is missing or empty");
     }
-    if (
-      iss !== expectedIssuer &&
-      !(trusted !== undefined && isOrganizationIssuer(iss, expectedIssuer))
-    ) {
+    // A credential is issued either by Proof or by an organization.
+    const organizationId = organizationIdFromIssuer(iss, expectedIssuer);
+    if (iss !== expectedIssuer && organizationId === undefined) {
       fail(
         `Credential iss ${String(iss)} does not match expected issuer ${expectedIssuer}`,
       );
@@ -226,9 +218,15 @@ export function createVerifier(config: VerifierConfig): Verifier {
       ),
     );
     if (trusted === undefined) {
-      verifyChain(chain, getTrustRoot(trustRoot));
+      verifyChainToAnyRoot(chain, getTrustRoots(trustRoot));
     } else {
       verifyTrustedChain(chain, trusted);
+    }
+    if (organizationId !== undefined) {
+      const claims = await wrap("invalid_input", "malformed SD-JWT-VC", () =>
+        decoded.getClaims<Record<string, unknown>>(hasher),
+      );
+      assertIssuedByOrganization(claims, chain[0]!, organizationId);
     }
 
     const leafJwk = chain[0]!.publicKey.export({ format: "jwk" });
@@ -248,7 +246,7 @@ export function createVerifier(config: VerifierConfig): Verifier {
       }),
     );
 
-    return getProofCredential(decoded);
+    return getProofCredential(decoded, organizationId);
   }
 
   async function verifyVPToken(

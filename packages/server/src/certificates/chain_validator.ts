@@ -55,3 +55,19 @@ export function verifyChain(
     fail("Root is not self-signed");
   }
 }
+
+export function verifyChainToAnyRoot(
+  chain: X509Certificate[],
+  roots: X509Certificate[],
+): void {
+  const errors: string[] = [];
+  for (const root of roots) {
+    try {
+      verifyChain(chain, root);
+      return;
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  fail(`Chain does not reach a trusted root: ${errors.join("; ")}`);
+}

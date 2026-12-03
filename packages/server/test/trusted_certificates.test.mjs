@@ -150,6 +150,14 @@ after(() => {
 
 const bundle = (...names) => names.map((name) => certs[name].pem).join("\n");
 
+// The O of each leaf's subject, which an organization credential's legal_name must equal.
+const CERTIFICATE_ORGANIZATION = {
+  proof: "Proof.com",
+  orgA: "Company A",
+  orgB: "Company B",
+  shortLived: "Company C",
+};
+
 async function credential(signerName, iss, x5cNames) {
   const sdjwt = new SdJwtVcInstance({
     hasher,
@@ -157,14 +165,28 @@ async function credential(signerName, iss, x5cNames) {
     signAlg: "ES256",
     saltGenerator: () => "c2FsdA",
   });
+  // An organization credential names its issuing organization, and the verifier checks that the
+  // claim agrees with the organization in the issuer URL and with the signing certificate.
+  const organizationId = iss.split("/organizations/")[1];
+  const payload = organizationId
+    ? {
+        iss,
+        iat: Math.floor(Date.now() / 1000),
+        vct: "https://credentials.notarize.com/ProofOrganizationCredential",
+        organization: {
+          legal_name: CERTIFICATE_ORGANIZATION[signerName],
+          id: organizationId,
+        },
+      }
+    : {
+        iss,
+        iat: Math.floor(Date.now() / 1000),
+        vct: "https://credentials.notarize.com/ProofCredentialV1",
+        given_name: "Taylor",
+      };
   return sdjwt.issue(
-    {
-      iss,
-      iat: Math.floor(Date.now() / 1000),
-      vct: "https://credentials.notarize.com/ProofOrganizationCredential",
-      organization: { legal_name: "Company", id: "org" },
-    },
-    { _sd: ["organization"] },
+    payload,
+    { _sd: organizationId ? ["organization"] : ["given_name"] },
     {
       header: {
         typ: "dc+sd-jwt",
