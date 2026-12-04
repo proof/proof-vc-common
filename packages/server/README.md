@@ -587,7 +587,6 @@ organization, not Proof.
 | ------------------------- | -------------------------------------- | ------ |
 | `organization.legal_name` | `legalName`                            | string |
 | `organization.id`         | `organizationId`                       | string |
-| `iss`                     | `issuerOrganizationId`                 | string |
 
 `verify` and `verifyVPToken` accept the credential only when all of these are true:
 
@@ -602,13 +601,14 @@ organization by `legalName`, and use `organizationId` only together with it.
 A property is `undefined` when the user did not present that claim. All credentials have these
 methods:
 
-| Method                     | Returns                                                       |
-| -------------------------- | ------------------------------------------------------------- |
-| `getNonce()`               | The nonce that the user signed, or `undefined`                |
-| `getTransactionData(type)` | The Signed Mandate of that type, or `undefined`               |
-| `getClaims()`              | The presented claims, as issued                               |
-| `toJSON()`                 | The credential type, the format, the nonce and the properties |
-| `getSDJWT()`               | The decoded SD-JWT                                            |
+| Method                       | Returns                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `getNonce()`                 | The nonce that the user signed, or `undefined`                                             |
+| `getIssuingOrganizationId()` | The ID of the organization that issued the credential, or `undefined` when Proof issued it |
+| `getTransactionData(type)`   | The Signed Mandate of that type, or `undefined`                                            |
+| `getClaims()`                | The presented claims, as issued                                                            |
+| `toJSON()`                   | The credential type, the format, the nonce and the properties                              |
+| `getSDJWT()`                 | The decoded SD-JWT                                                                         |
 
 ## Errors
 

@@ -24,15 +24,13 @@ type ProofCredentialV1Params = {
   is_national_us?: boolean;
 } & CredentialParams;
 
-type ProofOrganizationCredentialParams = {
-  issuer_organization_id: string;
-  organization_id?: string;
-  legal_name?: string;
-} & CredentialParams;
-
 type DefaultProofCredentialParams = {
   vct?: string;
 } & CredentialParams;
+
+// An organization issues credentials under its own issuer URL, which is Proof's
+// credential issuer followed by this path and the organization's ID.
+const ORGANIZATION_ISSUER = /^https:\/\/[^/?#]+\/organizations\/([\w-]+)$/;
 
 abstract class Credential implements ProofCredential {
   private readonly sdjwt: SdJwt;
@@ -56,6 +54,13 @@ abstract class Credential implements ProofCredential {
 
   public getNonce(): string | undefined {
     return this.sdjwt.kbJwt?.payload?.nonce;
+  }
+
+  public getIssuingOrganizationId(): string | undefined {
+    const iss = this.claims["iss"];
+    return typeof iss === "string"
+      ? ORGANIZATION_ISSUER.exec(iss)?.[1]
+      : undefined;
   }
 
   public getTransactionData<T extends TransactionDataType>(
@@ -123,17 +128,25 @@ export class ProofCredentialV1 extends Credential {
  * organization's authenticity certificate.
  */
 export class ProofOrganizationCredential extends Credential {
-  /** The organization that issued the credential, from its `iss`. */
-  public readonly issuerOrganizationId: string;
-  public readonly organizationId: string | undefined;
-  /** Matches the organization name on the certificate that signed the credential. */
-  public readonly legalName: string | undefined;
-
-  constructor(params: ProofOrganizationCredentialParams) {
+  constructor(params: CredentialParams) {
     super(params);
-    this.issuerOrganizationId = params.issuer_organization_id;
-    this.organizationId = params.organization_id;
-    this.legalName = params.legal_name;
+  }
+
+  public get organizationId(): string | undefined {
+    return this.organizationClaim("id");
+  }
+
+  public get legalName(): string | undefined {
+    return this.organizationClaim("legal_name");
+  }
+
+  private organizationClaim(name: string): string | undefined {
+    const organization = this.getClaims()["organization"];
+    if (typeof organization !== "object" || organization === null) {
+      return undefined;
+    }
+    const value = (organization as Record<string, unknown>)[name];
+    return typeof value === "string" ? value : undefined;
   }
 
   public credentialType(): CredentialType {
@@ -147,7 +160,6 @@ export class ProofOrganizationCredential extends Credential {
   public override toJSON(): Record<string, unknown> {
     return {
       ...super.toJSON(),
-      issuerOrganizationId: this.issuerOrganizationId,
       organizationId: this.organizationId,
       legalName: this.legalName,
     };

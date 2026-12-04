@@ -13,13 +13,8 @@ import {
 } from "@proof.com/proof-vc-common";
 import { warnOnce } from "@proof.com/proof-vc-common/internal";
 
-/**
- * `issuerOrganizationId` is the organization named by the credential's `iss`,
- * when an organization rather than Proof issued it.
- */
 export const getProofCredential = async (
   sdjwt: SdJwt,
-  issuerOrganizationId?: string,
 ): Promise<ProofCredential> => {
   const claims = (await sdjwt.getClaims(hasher)) as Record<string, unknown>;
   const vct = claims["vct"];
@@ -62,29 +57,14 @@ export const getProofCredential = async (
   }
 
   if (vct === PROOF_ORGANIZATION_CREDENTIAL_VCT) {
-    if (issuerOrganizationId === undefined) {
+    const credential = new ProofOrganizationCredential({ sdjwt, claims });
+    if (credential.getIssuingOrganizationId() === undefined) {
       throw new ProofVCError(
         "verification_failed",
         "An organization credential must be issued by an organization",
       );
     }
-    const organization =
-      typeof claims["organization"] === "object" &&
-      claims["organization"] !== null
-        ? (claims["organization"] as Record<string, unknown>)
-        : {};
-
-    return new ProofOrganizationCredential({
-      sdjwt,
-      claims,
-      issuer_organization_id: issuerOrganizationId,
-      ...(typeof organization["id"] === "string" && {
-        organization_id: organization["id"],
-      }),
-      ...(typeof organization["legal_name"] === "string" && {
-        legal_name: organization["legal_name"],
-      }),
-    });
+    return credential;
   }
 
   warnOnce(

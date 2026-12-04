@@ -4,29 +4,8 @@ import {
   PROOF_ORGANIZATION_CREDENTIAL_VCT,
 } from "@proof.com/proof-vc-common";
 
-// Organizations issue credentials under their own issuer URL, which is Proof's
-// credential issuer followed by this path and the organization's ID.
-const ORGANIZATIONS_PATH = "/organizations/";
-const ORGANIZATION_ID = /^[A-Za-z0-9_-]+$/;
-
 function fail(message: string): never {
   throw new ProofVCError("verification_failed", message);
-}
-
-/**
- * The ID of the organization named by a credential's `iss`, or `undefined`
- * when `iss` is not an organization's issuer URL in this environment.
- */
-export function organizationIdFromIssuer(
-  iss: unknown,
-  proofIssuer: string,
-): string | undefined {
-  const prefix = `${proofIssuer}${ORGANIZATIONS_PATH}`;
-  if (typeof iss !== "string" || !iss.startsWith(prefix)) {
-    return undefined;
-  }
-  const id = iss.slice(prefix.length);
-  return ORGANIZATION_ID.test(id) ? id : undefined;
 }
 
 function certificateOrganization(leaf: X509Certificate): string | undefined {

@@ -9,10 +9,7 @@ import {
   PROOF_CREDENTIAL_V1_VCT,
   PROOF_ORGANIZATION_CREDENTIAL_VCT,
 } from "../dist/index.js";
-import {
-  assertIssuedByOrganization,
-  organizationIdFromIssuer,
-} from "../dist/organization_issuer.js";
+import { assertIssuedByOrganization } from "../dist/organization_issuer.js";
 
 const PROOF_ISSUER = "https://api.fairfax.proof.com";
 
@@ -56,31 +53,6 @@ function rejects(fn, substring) {
     return true;
   });
 }
-
-test("organizationIdFromIssuer reads the organization from its issuer URL", () => {
-  assert.equal(
-    organizationIdFromIssuer(
-      `${PROOF_ISSUER}/organizations/ord36658n`,
-      PROOF_ISSUER,
-    ),
-    "ord36658n",
-  );
-});
-
-test("organizationIdFromIssuer rejects anything that is not an organization of this environment", () => {
-  for (const iss of [
-    PROOF_ISSUER,
-    `${PROOF_ISSUER}/organizations/`,
-    `${PROOF_ISSUER}/organizations/ord36658n/extra`,
-    `${PROOF_ISSUER}/organizations/ord36658n?x=1`,
-    `${PROOF_ISSUER}.evil.example/organizations/ord36658n`,
-    "https://api.proof.com/organizations/ord36658n",
-    undefined,
-    42,
-  ]) {
-    assert.equal(organizationIdFromIssuer(iss, PROOF_ISSUER), undefined);
-  }
-});
 
 test("an organization credential is accepted when its claims match the issuer and certificate", () => {
   assertIssuedByOrganization(
@@ -181,6 +153,13 @@ test("verify rejects a Proof credential type under an organization issuer", asyn
   await verifyRejects(
     withPayload(SANDBOX_VC, { iss: `${PROOF_ISSUER}/organizations/ord36658n` }),
     "cannot be issued by an organization",
+  );
+});
+
+test("verify rejects an issuer under Proof's that is not an organization", async () => {
+  await verifyRejects(
+    withPayload(SANDBOX_VC, { iss: `${PROOF_ISSUER}/other/ord36658n` }),
+    "does not match expected issuer",
   );
 });
 
