@@ -26,6 +26,7 @@ import { getTrustRoot } from "./certificates/trust_store/index.ts";
 import type { PrivateKeyFactory } from "./client.ts";
 import type { HttpConfig, RequestOptions } from "./http.ts";
 import { resolveDetachedSignatures } from "./detached_signatures.ts";
+import { assertIssuedByOrganization } from "./organization_issuer.ts";
 
 export type VerifierConfig = HttpConfig & {
   environment: Environment;
@@ -161,10 +162,15 @@ export function createVerifier(config: VerifierConfig): Verifier {
     if (!Array.isArray(x5c) || x5c.length === 0) {
       fail("JWT header x5c is missing or empty");
     }
-    if (iss !== expectedIssuer) {
-      fail(
-        `Credential iss ${String(iss)} does not match expected issuer ${expectedIssuer}`,
-      );
+    // A credential is issued either by Proof or by an organization, whose
+    // issuer is under Proof's. Which organization is checked once the chain is.
+    const issuerMismatch = `Credential iss ${String(iss)} does not match expected issuer ${expectedIssuer}`;
+    const issuedByProof = iss === expectedIssuer;
+    if (
+      !issuedByProof &&
+      !(typeof iss === "string" && iss.startsWith(`${expectedIssuer}/`))
+    ) {
+      fail(issuerMismatch);
     }
 
     let kbVerifier = null;
@@ -192,6 +198,22 @@ export function createVerifier(config: VerifierConfig): Verifier {
       ),
     );
     verifyChain(chain, getTrustRoot(trustRoot));
+    if (!issuedByProof) {
+      const credential = await wrap(
+        "invalid_input",
+        "malformed SD-JWT-VC",
+        () => getProofCredential(decoded),
+      );
+      const organizationId = credential.getIssuingOrganizationId();
+      if (organizationId === undefined) {
+        fail(issuerMismatch);
+      }
+      assertIssuedByOrganization(
+        credential.getClaims(),
+        chain[0]!,
+        organizationId,
+      );
+    }
 
     const leafJwk = chain[0]!.publicKey.export({ format: "jwk" });
     if (leafJwk.crv !== EXPECTED_CURVE[alg]) {

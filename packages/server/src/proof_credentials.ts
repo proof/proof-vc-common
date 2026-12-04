@@ -28,6 +28,10 @@ type DefaultProofCredentialParams = {
   vct?: string;
 } & CredentialParams;
 
+// An organization issues credentials under its own issuer URL, which is Proof's
+// credential issuer followed by this path and the organization's ID.
+const ORGANIZATION_ISSUER = /^https:\/\/[^/?#]+\/organizations\/([\w-]+)$/;
+
 abstract class Credential implements ProofCredential {
   private readonly sdjwt: SdJwt;
   private readonly claims: Record<string, unknown>;
@@ -50,6 +54,13 @@ abstract class Credential implements ProofCredential {
 
   public getNonce(): string | undefined {
     return this.sdjwt.kbJwt?.payload?.nonce;
+  }
+
+  public getIssuingOrganizationId(): string | undefined {
+    const iss = this.claims["iss"];
+    return typeof iss === "string"
+      ? ORGANIZATION_ISSUER.exec(iss)?.[1]
+      : undefined;
   }
 
   public getTransactionData<T extends TransactionDataType>(
@@ -112,6 +123,49 @@ export class ProofCredentialV1 extends Credential {
   }
 }
 
+/**
+ * A credential an organization issues to one of its members, signed with the
+ * organization's authenticity certificate.
+ */
+export class ProofOrganizationCredential extends Credential {
+  constructor(params: CredentialParams) {
+    super(params);
+  }
+
+  public get organizationId(): string | undefined {
+    return this.organizationClaim("id");
+  }
+
+  public get legalName(): string | undefined {
+    return this.organizationClaim("legal_name");
+  }
+
+  private organizationClaim(name: string): string | undefined {
+    const organization = this.getClaims()["organization"];
+    if (typeof organization !== "object" || organization === null) {
+      return undefined;
+    }
+    const value = (organization as Record<string, unknown>)[name];
+    return typeof value === "string" ? value : undefined;
+  }
+
+  public credentialType(): CredentialType {
+    return "ProofOrganizationCredential";
+  }
+
+  public format(): Format {
+    return "dc+sd-jwt";
+  }
+
+  public override toJSON(): Record<string, unknown> {
+    return {
+      ...super.toJSON(),
+      organizationId: this.organizationId,
+      legalName: this.legalName,
+    };
+  }
+}
+
 export class DefaultProofCredential extends Credential {
   public readonly vct: string | undefined;
 
@@ -136,5 +190,6 @@ export class DefaultProofCredential extends Credential {
 // this definition is a compile time guard, `satisfies` fails typecheck if a `CredentialType` has no class
 const _CREDENTIAL_CLASSES = {
   ProofCredentialV1,
+  ProofOrganizationCredential,
   Default: DefaultProofCredential,
 } satisfies Record<CredentialType, unknown>;

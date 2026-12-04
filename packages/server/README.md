@@ -177,6 +177,15 @@ Mandate types:
 | `transactionData.mppPaymentChallenge` | `MPP_PAYMENT_CHALLENGE` | `MppPaymentChallengePayload` | An MPP payment challenge           |
 | `transactionData.sessionData`         | `SESSION_DATA`          | `SessionDataPayload`         | The user's IP address and device   |
 
+The mandate is signed with the credential that the scope returns. For a scope other than `basic`,
+pass that credential's result key:
+
+```js
+transactionData.wireInstructions(payload, {
+  credentialId: "proof_organization",
+});
+```
+
 #### Read the signed mandate
 
 After you verify the presentation, `getTransactionData` returns the mandate that the user signed:
@@ -479,6 +488,10 @@ the `verifyVPToken` result.
 | -------------------------------------------------------------- | --------------------------------------------------- | ------------------------- |
 | `urn:proof:params:scope:verifiable-credentials:basic`          | `given_name`, `family_name`, `age_equal_or_over.18` | `proof_id_default`        |
 | `urn:proof:params:scope:verifiable-credentials:nationality:us` | `age_equal_or_over.18`, `is_national.us`            | `proof_id_nationality_us` |
+| `urn:proof:params:scope:verifiable-credentials:organization`   | `organization.legal_name`, `organization.id`        | `proof_organization`      |
+
+The organization scope returns a credential that the user's organization issued, not Proof. See
+[Organization credentials](#organization-credentials).
 
 ## Reference
 
@@ -554,7 +567,8 @@ the `verifyVPToken` result.
 ## Credentials
 
 `verifyVPToken` returns the credentials by result key, such as `proof_id_default`. Each credential
-is a `ProofCredentialV1`, or a `DefaultProofCredential` when this SDK does not know its type.
+is a `ProofCredentialV1`, a `ProofOrganizationCredential`, or a `DefaultProofCredential` when this
+SDK does not know its type.
 
 | Claim                  | `ProofCredentialV1` property | Type    |
 | ---------------------- | ---------------------------- | ------- |
@@ -563,16 +577,38 @@ is a `ProofCredentialV1`, or a `DefaultProofCredential` when this SDK does not k
 | `age_equal_or_over.18` | `isOver18`                   | boolean |
 | `is_national.us`       | `isNationalUS`               | boolean |
 
+### Organization credentials
+
+A `ProofOrganizationCredential` states that the user is a member of an organization that Proof has
+verified. The organization issues it and signs it with its own certificate, so its `iss` is the
+organization, not Proof.
+
+| Claim                     | `ProofOrganizationCredential` property | Type   |
+| ------------------------- | -------------------------------------- | ------ |
+| `organization.legal_name` | `legalName`                            | string |
+| `organization.id`         | `organizationId`                       | string |
+
+`verify` and `verifyVPToken` accept the credential only when all of these are true:
+
+- Its `iss` is an organization of the environment of the _Verifier_.
+- The certificate that signed it chains to the Proof root.
+- `organization.legal_name` is the organization name on that certificate.
+- `organization.id` is the organization in `iss`.
+
+The certificate carries the legal name of the organization, but not its ID. Identify an
+organization by `legalName`, and use `organizationId` only together with it.
+
 A property is `undefined` when the user did not present that claim. All credentials have these
 methods:
 
-| Method                     | Returns                                                       |
-| -------------------------- | ------------------------------------------------------------- |
-| `getNonce()`               | The nonce that the user signed, or `undefined`                |
-| `getTransactionData(type)` | The Signed Mandate of that type, or `undefined`               |
-| `getClaims()`              | The presented claims, as issued                               |
-| `toJSON()`                 | The credential type, the format, the nonce and the properties |
-| `getSDJWT()`               | The decoded SD-JWT                                            |
+| Method                       | Returns                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `getNonce()`                 | The nonce that the user signed, or `undefined`                                             |
+| `getIssuingOrganizationId()` | The ID of the organization that issued the credential, or `undefined` when Proof issued it |
+| `getTransactionData(type)`   | The Signed Mandate of that type, or `undefined`                                            |
+| `getClaims()`                | The presented claims, as issued                                                            |
+| `toJSON()`                   | The credential type, the format, the nonce and the properties                              |
+| `getSDJWT()`                 | The decoded SD-JWT                                                                         |
 
 ## Errors
 

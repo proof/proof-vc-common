@@ -50,3 +50,18 @@ test("mppPaymentChallenge omits an undefined expires", () => {
   assert.deepEqual(data.payload, MPP_CHALLENGE);
   assert.deepEqual(decode(encodeTransactionData(data)).payload, MPP_CHALLENGE);
 });
+
+test("transaction data names the credential given in the options", () => {
+  const data = transactionData.sessionData(
+    { ip_address: "203.0.113.7" },
+    { credentialId: "proof_organization" },
+  );
+
+  assert.deepEqual(data.credential_ids, ["proof_organization"]);
+  assert.deepEqual(
+    transactionData.mppPaymentChallenge(MPP_CHALLENGE, {
+      credentialId: "proof_organization",
+    }).credential_ids,
+    ["proof_organization"],
+  );
+});

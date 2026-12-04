@@ -17,6 +17,8 @@ export interface ProofCredential {
   getClaims(): Record<string, unknown>;
   getSDJWT(): SdJwt;
   getNonce(): string | undefined;
+  /** The ID of the organization that issued the credential, or `undefined` when Proof issued it. */
+  getIssuingOrganizationId(): string | undefined;
   getTransactionData<T extends TransactionDataType>(
     type: T,
   ): TransactionDataPayload<T> | undefined;
