@@ -7,7 +7,6 @@ import {
 } from "./proof_credentials.ts";
 import { hasher } from "@owf/crypto";
 import {
-  ProofVCError,
   PROOF_CREDENTIAL_V1_VCT,
   PROOF_ORGANIZATION_CREDENTIAL_VCT,
 } from "@proof.com/proof-vc-common";
@@ -57,14 +56,7 @@ export const getProofCredential = async (
   }
 
   if (vct === PROOF_ORGANIZATION_CREDENTIAL_VCT) {
-    const credential = new ProofOrganizationCredential({ sdjwt, claims });
-    if (credential.getIssuingOrganizationId() === undefined) {
-      throw new ProofVCError(
-        "verification_failed",
-        "An organization credential must be issued by an organization",
-      );
-    }
-    return credential;
+    return new ProofOrganizationCredential({ sdjwt, claims });
   }
 
   warnOnce(

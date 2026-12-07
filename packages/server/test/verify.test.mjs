@@ -255,6 +255,88 @@ test("rejects a credential whose iss is not the environment's issuer", async () 
   );
 });
 
+test("accepts a credential whose iss is the issuer the caller expects", async () => {
+  const credential = await withFixedTime(() =>
+    sandbox.verify({
+      encodedSDJWT: SANDBOX_VC,
+      iss: "https://api.fairfax.proof.com",
+    }),
+  );
+  assert.ok(credential instanceof ProofCredentialV1);
+});
+
+test("rejects a credential whose iss is not the issuer the caller expects", async () => {
+  const organization = "https://api.fairfax.proof.com/organizations/ord36658n";
+  await rejectsWith(
+    () => sandbox.verify({ encodedSDJWT: SANDBOX_VC, iss: organization }),
+    "verification_failed",
+    `Credential iss https://api.fairfax.proof.com does not match expected issuer ${organization}`,
+  );
+});
+
+test("an expected issuer outside the environment is still rejected", async () => {
+  await rejectsWith(
+    () => sandbox.verify({ encodedSDJWT: EXAMPLE_VC, iss: EXAMPLE_ISS }),
+    "verification_failed",
+    `Credential iss ${EXAMPLE_ISS} does not match expected issuer https://api.fairfax.proof.com`,
+    EXAMPLE_MS,
+  );
+});
+
+test("verifyVPToken applies the expected issuer to its credentials", async () => {
+  const organization = "https://api.fairfax.proof.com/organizations/ord36658n";
+  await rejectsWith(
+    () =>
+      sandbox.verifyVPToken({
+        encodedVPToken: SANDBOX_VP_TOKEN,
+        iss: organization,
+      }),
+    "verification_failed",
+    `does not match expected issuer ${organization}`,
+  );
+});
+
+// The payload is rewritten without re-signing, so a credential that passes the
+// issuer check is rejected later, by the signature check.
+function withIssuer(vc, iss) {
+  const segments = vc.split("~");
+  const parts = segments[0].split(".");
+  const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString());
+  parts[1] = Buffer.from(JSON.stringify({ ...payload, iss })).toString(
+    "base64url",
+  );
+  segments[0] = parts.join(".");
+  return segments.join("~");
+}
+
+test("accepts an issuer under the environment's issuer, such as an organization", async () => {
+  await rejectsWith(
+    () =>
+      sandbox.verify({
+        encodedSDJWT: withIssuer(
+          SANDBOX_VC,
+          "https://api.fairfax.proof.com/organizations/ord36658n",
+        ),
+      }),
+    "verification_failed",
+    "SD-JWT-VC verification failed",
+  );
+});
+
+test("rejects an issuer that only resembles the environment's issuer", async () => {
+  for (const iss of [
+    "https://api.proof.com/organizations/ord36658n",
+    "https://api.fairfax.proof.com.evil.example/organizations/ord36658n",
+    "https://api.fairfax.proof.comorganizations",
+  ]) {
+    await rejectsWith(
+      () => sandbox.verify({ encodedSDJWT: withIssuer(SANDBOX_VC, iss) }),
+      "verification_failed",
+      `Credential iss ${iss} does not match expected issuer https://api.fairfax.proof.com`,
+    );
+  }
+});
+
 test("rejects a JWT whose typ is not dc+sd-jwt", async () => {
   await rejectsWith(
     () =>

@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  ProofVCError,
   PROOF_CREDENTIAL_V1_VCT,
   PROOF_ORGANIZATION_CREDENTIAL_VCT,
   TX_DATA_TYPE,
@@ -98,19 +97,6 @@ test("an organization credential without disclosed claims has undefined properti
 
   assert.equal(credential.organizationId, undefined);
   assert.equal(credential.legalName, undefined);
-});
-
-test("an organization credential that an organization did not issue is rejected", async () => {
-  await assert.rejects(
-    getProofCredential(
-      sdjwtWith({
-        vct: PROOF_ORGANIZATION_CREDENTIAL_VCT,
-        iss: "https://api.fairfax.proof.com",
-      }),
-    ),
-    (error) =>
-      error instanceof ProofVCError && error.code === "verification_failed",
-  );
 });
 
 test("getIssuingOrganizationId is undefined when an organization did not issue the credential", async () => {

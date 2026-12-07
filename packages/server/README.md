@@ -588,15 +588,19 @@ organization, not Proof.
 | `organization.legal_name` | `legalName`                            | string |
 | `organization.id`         | `organizationId`                       | string |
 
-`verify` and `verifyVPToken` accept the credential only when all of these are true:
+`verify` and `verifyVPToken` verify it the same way as a credential that Proof issues: its `iss`
+must belong to the environment of the _Verifier_, and the certificate that signed it must chain to
+the Proof root.
 
-- Its `iss` is an organization of the environment of the _Verifier_.
-- The certificate that signed it chains to the Proof root.
-- `organization.legal_name` is the organization name on that certificate.
-- `organization.id` is the organization in `iss`.
+To accept only one issuer, pass its `iss`. The credential `iss` must be equal to it.
 
-The certificate carries the legal name of the organization, but not its ID. Identify an
-organization by `legalName`, and use `organizationId` only together with it.
+```js
+const presentation = await verifier.verifyVPToken({
+  encodedVPToken: vp_token,
+  aud: "<CLIENT_ID>",
+  iss: "<ORGANIZATION_ISSUER>",
+});
+```
 
 A property is `undefined` when the user did not present that claim. All credentials have these
 methods:

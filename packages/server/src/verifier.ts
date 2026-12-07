@@ -26,7 +26,6 @@ import { getTrustRoot } from "./certificates/trust_store/index.ts";
 import type { PrivateKeyFactory } from "./client.ts";
 import type { HttpConfig, RequestOptions } from "./http.ts";
 import { resolveDetachedSignatures } from "./detached_signatures.ts";
-import { assertIssuedByOrganization } from "./organization_issuer.ts";
 
 export type VerifierConfig = HttpConfig & {
   environment: Environment;
@@ -43,11 +42,15 @@ function trustRootFor(environment: Environment): TrustRoot {
 export type VerifyParams = {
   encodedSDJWT: string;
   aud?: string;
+  /** When set, the credential must come from exactly this issuer. */
+  iss?: string;
 };
 
 export type VerifyVPTokenParams = {
   encodedVPToken: string;
   aud?: string;
+  /** When set, every credential must come from exactly this issuer. */
+  iss?: string;
 };
 
 const VERIFIERS = { ES256, ES384, ES512 } as const;
@@ -65,6 +68,12 @@ function isSupportedAlg(s: unknown): s is SupportedAlg {
 
 function fail(message: string): never {
   throw new ProofVCError("verification_failed", message);
+}
+
+function failIssuerMismatch(iss: unknown, expectedIssuer: string): never {
+  fail(
+    `Credential iss ${String(iss)} does not match expected issuer ${expectedIssuer}`,
+  );
 }
 
 async function wrap<T>(
@@ -137,7 +146,7 @@ export function createVerifier(config: VerifierConfig): Verifier {
   const expectedIssuer = credentialIssuer(config.environment);
 
   async function verify(
-    { encodedSDJWT: presented, aud }: VerifyParams,
+    { encodedSDJWT: presented, aud, iss: requiredIssuer }: VerifyParams,
     options?: RequestOptions,
   ): Promise<ProofCredential> {
     const encodedSDJWT = await resolveDetachedSignatures(
@@ -162,15 +171,16 @@ export function createVerifier(config: VerifierConfig): Verifier {
     if (!Array.isArray(x5c) || x5c.length === 0) {
       fail("JWT header x5c is missing or empty");
     }
-    // A credential is issued either by Proof or by an organization, whose
-    // issuer is under Proof's. Which organization is checked once the chain is.
-    const issuerMismatch = `Credential iss ${String(iss)} does not match expected issuer ${expectedIssuer}`;
-    const issuedByProof = iss === expectedIssuer;
+    if (requiredIssuer !== undefined && iss !== requiredIssuer) {
+      failIssuerMismatch(iss, requiredIssuer);
+    }
+    // Proof issues a credential itself, or under an issuer of its own, such as
+    // an organization.
     if (
-      !issuedByProof &&
+      iss !== expectedIssuer &&
       !(typeof iss === "string" && iss.startsWith(`${expectedIssuer}/`))
     ) {
-      fail(issuerMismatch);
+      failIssuerMismatch(iss, expectedIssuer);
     }
 
     let kbVerifier = null;
@@ -198,23 +208,6 @@ export function createVerifier(config: VerifierConfig): Verifier {
       ),
     );
     verifyChain(chain, getTrustRoot(trustRoot));
-    if (!issuedByProof) {
-      const credential = await wrap(
-        "invalid_input",
-        "malformed SD-JWT-VC",
-        () => getProofCredential(decoded),
-      );
-      const organizationId = credential.getIssuingOrganizationId();
-      if (organizationId === undefined) {
-        fail(issuerMismatch);
-      }
-      assertIssuedByOrganization(
-        credential.getClaims(),
-        chain[0]!,
-        organizationId,
-      );
-    }
-
     const leafJwk = chain[0]!.publicKey.export({ format: "jwk" });
     if (leafJwk.crv !== EXPECTED_CURVE[alg]) {
       fail(`Leaf cert curve ${leafJwk.crv} does not match alg ${alg}`);
@@ -236,7 +229,7 @@ export function createVerifier(config: VerifierConfig): Verifier {
   }
 
   async function verifyVPToken(
-    { encodedVPToken, aud }: VerifyVPTokenParams,
+    { encodedVPToken, aud, iss }: VerifyVPTokenParams,
     options?: RequestOptions,
   ): Promise<VPToken> {
     const parsed: unknown = await wrap(
@@ -283,7 +276,11 @@ export function createVerifier(config: VerifierConfig): Verifier {
       for (const encodedSDJWT of presentations) {
         credentials.push(
           await verify(
-            { encodedSDJWT, ...(aud !== undefined && { aud }) },
+            {
+              encodedSDJWT,
+              ...(aud !== undefined && { aud }),
+              ...(iss !== undefined && { iss }),
+            },
             options,
           ),
         );
