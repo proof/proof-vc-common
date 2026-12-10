@@ -48,7 +48,7 @@
     "@proof.com/proof-vc-common": "0.7.1",
     "@sd-jwt/core": "^0.25.1",
     "@sd-jwt/sd-jwt-vc": "^0.25.1",
-    "jose": "^6.2.18"
+    "jose": "^6.2.19"
   },
   "devDependencies": {
     "publint": "^0.3.25",
