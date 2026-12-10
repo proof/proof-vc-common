@@ -28,10 +28,6 @@ type DefaultProofCredentialParams = {
   vct?: string;
 } & CredentialParams;
 
-// An organization issues credentials under its own issuer URL, which is Proof's
-// credential issuer followed by this path and the organization's ID.
-const ORGANIZATION_ISSUER = /^https:\/\/[^/?#]+\/organizations\/([\w-]+)$/;
-
 abstract class Credential implements ProofCredential {
   private readonly sdjwt: SdJwt;
   private readonly claims: Record<string, unknown>;
@@ -54,13 +50,6 @@ abstract class Credential implements ProofCredential {
 
   public getNonce(): string | undefined {
     return this.sdjwt.kbJwt?.payload?.nonce;
-  }
-
-  public getIssuingOrganizationId(): string | undefined {
-    const iss = this.claims["iss"];
-    return typeof iss === "string"
-      ? ORGANIZATION_ISSUER.exec(iss)?.[1]
-      : undefined;
   }
 
   public getTransactionData<T extends TransactionDataType>(

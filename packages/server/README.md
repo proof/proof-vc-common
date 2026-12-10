@@ -177,8 +177,8 @@ Mandate types:
 | `transactionData.mppPaymentChallenge` | `MPP_PAYMENT_CHALLENGE` | `MppPaymentChallengePayload` | An MPP payment challenge           |
 | `transactionData.sessionData`         | `SESSION_DATA`          | `SessionDataPayload`         | The user's IP address and device   |
 
-The mandate is signed with the credential that the scope returns. For a scope other than `basic`,
-pass that credential's result key:
+`credentialId` is the credential that signs the mandate. It defaults to `proof_id_default`. If your
+scope returns another credential, pass that credential's ID:
 
 ```js
 transactionData.wireInstructions(payload, {
@@ -588,11 +588,12 @@ organization, not Proof.
 | `organization.legal_name` | `legalName`                            | string |
 | `organization.id`         | `organizationId`                       | string |
 
-`verify` and `verifyVPToken` verify it the same way as a credential that Proof issues: its `iss`
-must belong to the environment of the _Verifier_, and the certificate that signed it must chain to
-the Proof root.
+`verify` and `verifyVPToken` verify it the same way as a credential that Proof issues: the
+certificate that signed it must chain to the Proof root, and its `iss` must belong to the environment
+of the _Verifier_.
 
-To accept only one issuer, pass its `iss`. The credential `iss` must be equal to it.
+To accept only one issuer, pass its `iss`. The credential's `iss` must then equal that value, which
+replaces the environment's issuer.
 
 ```js
 const presentation = await verifier.verifyVPToken({
@@ -605,14 +606,13 @@ const presentation = await verifier.verifyVPToken({
 A property is `undefined` when the user did not present that claim. All credentials have these
 methods:
 
-| Method                       | Returns                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------ |
-| `getNonce()`                 | The nonce that the user signed, or `undefined`                                             |
-| `getIssuingOrganizationId()` | The ID of the organization that issued the credential, or `undefined` when Proof issued it |
-| `getTransactionData(type)`   | The Signed Mandate of that type, or `undefined`                                            |
-| `getClaims()`                | The presented claims, as issued                                                            |
-| `toJSON()`                   | The credential type, the format, the nonce and the properties                              |
-| `getSDJWT()`                 | The decoded SD-JWT                                                                         |
+| Method                     | Returns                                                       |
+| -------------------------- | ------------------------------------------------------------- |
+| `getNonce()`               | The nonce that the user signed, or `undefined`                |
+| `getTransactionData(type)` | The Signed Mandate of that type, or `undefined`               |
+| `getClaims()`              | The presented claims, as issued                               |
+| `toJSON()`                 | The credential type, the format, the nonce and the properties |
+| `getSDJWT()`               | The decoded SD-JWT                                            |
 
 ## Errors
 

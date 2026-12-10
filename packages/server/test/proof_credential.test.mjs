@@ -57,17 +57,6 @@ test("JSON serialization exposes the public accessors and never the SD-JWT", asy
   assert.equal(JSON.stringify(credential).includes("kbJwt"), false);
 });
 
-test("getIssuingOrganizationId reads the organization from the issuer", async () => {
-  const credential = await getProofCredential(
-    sdjwtWith({
-      vct: PROOF_ORGANIZATION_CREDENTIAL_VCT,
-      iss: "https://api.fairfax.proof.com/organizations/ord36658n",
-    }),
-  );
-
-  assert.equal(credential.getIssuingOrganizationId(), "ord36658n");
-});
-
 test("an organization credential reads its properties from the claims", async () => {
   const credential = await getProofCredential(
     sdjwtWith({
@@ -97,23 +86,6 @@ test("an organization credential without disclosed claims has undefined properti
 
   assert.equal(credential.organizationId, undefined);
   assert.equal(credential.legalName, undefined);
-});
-
-test("getIssuingOrganizationId is undefined when an organization did not issue the credential", async () => {
-  for (const iss of [
-    "https://api.fairfax.proof.com",
-    "https://api.fairfax.proof.com/organizations/",
-    "https://api.fairfax.proof.com/organizations/ord36658n/extra",
-    "https://api.fairfax.proof.com/other/organizations/ord36658n",
-    undefined,
-    42,
-  ]) {
-    const credential = await getProofCredential(
-      sdjwtWith({ vct: PROOF_CREDENTIAL_V1_VCT, iss }),
-    );
-
-    assert.equal(credential.getIssuingOrganizationId(), undefined);
-  }
 });
 
 test("an unknown vct serializes its type, vct and claims", async () => {

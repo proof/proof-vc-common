@@ -274,12 +274,26 @@ test("rejects a credential whose iss is not the issuer the caller expects", asyn
   );
 });
 
-test("an expected issuer outside the environment is still rejected", async () => {
-  await rejectsWith(
+test("the issuer the caller expects replaces the environment's issuer", async () => {
+  const credential = await withFixedTime(
     () => sandbox.verify({ encodedSDJWT: EXAMPLE_VC, iss: EXAMPLE_ISS }),
-    "verification_failed",
-    `Credential iss ${EXAMPLE_ISS} does not match expected issuer https://api.fairfax.proof.com`,
     EXAMPLE_MS,
+  );
+  assert.equal(credential.getClaims().iss, EXAMPLE_ISS);
+});
+
+test("an issuer the caller expects must match exactly", async () => {
+  await rejectsWith(
+    () =>
+      sandbox.verify({
+        encodedSDJWT: withIssuer(
+          SANDBOX_VC,
+          "https://api.fairfax.proof.com/organizations/ord36658n",
+        ),
+        iss: "https://api.fairfax.proof.com",
+      }),
+    "verification_failed",
+    "Credential iss https://api.fairfax.proof.com/organizations/ord36658n does not match expected issuer https://api.fairfax.proof.com",
   );
 });
 

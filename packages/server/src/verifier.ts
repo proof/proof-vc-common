@@ -42,7 +42,6 @@ function trustRootFor(environment: Environment): TrustRoot {
 export type VerifyParams = {
   encodedSDJWT: string;
   aud?: string;
-  /** When set, the credential must come from exactly this issuer. */
   iss?: string;
 };
 
@@ -143,7 +142,7 @@ function assertVerifierConfig(config: VerifierConfig): void {
 export function createVerifier(config: VerifierConfig): Verifier {
   assertVerifierConfig(config);
   const trustRoot = trustRootFor(config.environment);
-  const expectedIssuer = credentialIssuer(config.environment);
+  const defaultIssuer = credentialIssuer(config.environment);
 
   async function verify(
     { encodedSDJWT: presented, aud, iss: requiredIssuer }: VerifyParams,
@@ -171,15 +170,12 @@ export function createVerifier(config: VerifierConfig): Verifier {
     if (!Array.isArray(x5c) || x5c.length === 0) {
       fail("JWT header x5c is missing or empty");
     }
-    if (requiredIssuer !== undefined && iss !== requiredIssuer) {
-      failIssuerMismatch(iss, requiredIssuer);
-    }
-    // Proof issues a credential itself, or under an issuer of its own, such as
-    // an organization.
-    if (
-      iss !== expectedIssuer &&
-      !(typeof iss === "string" && iss.startsWith(`${expectedIssuer}/`))
-    ) {
+    const expectedIssuer = requiredIssuer ?? defaultIssuer;
+    const underDefaultIssuer =
+      requiredIssuer === undefined &&
+      typeof iss === "string" &&
+      iss.startsWith(`${defaultIssuer}/`);
+    if (iss !== expectedIssuer && !underDefaultIssuer) {
       failIssuerMismatch(iss, expectedIssuer);
     }
 
