@@ -20,14 +20,14 @@
     "test": "yarn workspaces foreach --all --no-private run test"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
-    "eslint": "^10.15.0",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "prettier-plugin-packagejson": "^3.1.0",
     "publint": "^0.3.25",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0"
+    "typescript-eslint": "^8.74.0"
   },
   "packageManager": "yarn@4.17.0",
   "engines": {
