@@ -177,6 +177,15 @@ Mandate types:
 | `transactionData.mppPaymentChallenge` | `MPP_PAYMENT_CHALLENGE` | `MppPaymentChallengePayload` | An MPP payment challenge           |
 | `transactionData.sessionData`         | `SESSION_DATA`          | `SessionDataPayload`         | The user's IP address and device   |
 
+`credentialId` is the credential that signs the mandate. It defaults to `proof_id_default`. If your
+scope returns another credential, pass that credential's ID:
+
+```js
+transactionData.wireInstructions(payload, {
+  credentialId: "proof_organization",
+});
+```
+
 #### Read the signed mandate
 
 After you verify the presentation, `getTransactionData` returns the mandate that the user signed:
@@ -479,6 +488,10 @@ the `verifyVPToken` result.
 | -------------------------------------------------------------- | --------------------------------------------------- | ------------------------- |
 | `urn:proof:params:scope:verifiable-credentials:basic`          | `given_name`, `family_name`, `age_equal_or_over.18` | `proof_id_default`        |
 | `urn:proof:params:scope:verifiable-credentials:nationality:us` | `age_equal_or_over.18`, `is_national.us`            | `proof_id_nationality_us` |
+| `urn:proof:params:scope:verifiable-credentials:organization`   | `organization.legal_name`, `organization.id`        | `proof_organization`      |
+
+The organization scope returns a credential that the user's organization issued, not Proof. See
+[Organization credentials](#organization-credentials).
 
 ## Reference
 
@@ -554,7 +567,8 @@ the `verifyVPToken` result.
 ## Credentials
 
 `verifyVPToken` returns the credentials by result key, such as `proof_id_default`. Each credential
-is a `ProofCredentialV1`, or a `DefaultProofCredential` when this SDK does not know its type.
+is a `ProofCredentialV1`, a `ProofOrganizationCredential`, or a `DefaultProofCredential` when this
+SDK does not know its type.
 
 | Claim                  | `ProofCredentialV1` property | Type    |
 | ---------------------- | ---------------------------- | ------- |
@@ -562,6 +576,32 @@ is a `ProofCredentialV1`, or a `DefaultProofCredential` when this SDK does not k
 | `family_name`          | `familyName`                 | string  |
 | `age_equal_or_over.18` | `isOver18`                   | boolean |
 | `is_national.us`       | `isNationalUS`               | boolean |
+
+### Organization credentials
+
+A `ProofOrganizationCredential` states that the user is a member of an organization that Proof has
+verified. The organization issues it and signs it with its own certificate, so its `iss` is the
+organization, not Proof.
+
+| Claim                     | `ProofOrganizationCredential` property | Type   |
+| ------------------------- | -------------------------------------- | ------ |
+| `organization.legal_name` | `legalName`                            | string |
+| `organization.id`         | `organizationId`                       | string |
+
+`verify` and `verifyVPToken` verify it the same way as a credential that Proof issues: the
+certificate that signed it must chain to the Proof root, and its `iss` must belong to the environment
+of the _Verifier_.
+
+To accept only one issuer, pass its `iss`. The credential's `iss` must then equal that value, which
+replaces the environment's issuer.
+
+```js
+const presentation = await verifier.verifyVPToken({
+  encodedVPToken: vp_token,
+  aud: "<CLIENT_ID>",
+  iss: "<ORGANIZATION_ISSUER>",
+});
+```
 
 A property is `undefined` when the user did not present that claim. All credentials have these
 methods:

@@ -2,10 +2,14 @@ import type { SdJwt } from "@sd-jwt/core";
 import {
   type ProofCredential,
   ProofCredentialV1,
+  ProofOrganizationCredential,
   DefaultProofCredential,
 } from "./proof_credentials.ts";
 import { hasher } from "@owf/crypto";
-import { PROOF_CREDENTIAL_V1_VCT } from "@proof.com/proof-vc-common";
+import {
+  PROOF_CREDENTIAL_V1_VCT,
+  PROOF_ORGANIZATION_CREDENTIAL_VCT,
+} from "@proof.com/proof-vc-common";
 import { warnOnce } from "@proof.com/proof-vc-common/internal";
 
 export const getProofCredential = async (
@@ -49,6 +53,10 @@ export const getProofCredential = async (
         is_national_us: national?.["us"] as boolean,
       }),
     });
+  }
+
+  if (vct === PROOF_ORGANIZATION_CREDENTIAL_VCT) {
+    return new ProofOrganizationCredential({ sdjwt, claims });
   }
 
   warnOnce(
