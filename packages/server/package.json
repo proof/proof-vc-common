@@ -1,6 +1,6 @@
 {
   "name": "@proof.com/proof-vc-server",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "A digital passport, verified once, usable everywhere.",
   "keywords": [
     "VC",
@@ -45,7 +45,7 @@
   "dependencies": {
     "@owf/crypto": "^0.9.0",
     "@owf/identity-common": "^0.9.0",
-    "@proof.com/proof-vc-common": "0.7.1",
+    "@proof.com/proof-vc-common": "0.8.0",
     "@sd-jwt/core": "^0.25.1",
     "@sd-jwt/sd-jwt-vc": "^0.25.1",
     "jose": "^6.2.19"
